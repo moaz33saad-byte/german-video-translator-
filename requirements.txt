@@ -1,0 +1,6 @@
+faster-whisper
+yt-dlp
+deep-translator
+spacy
+flask
+flask-cors
