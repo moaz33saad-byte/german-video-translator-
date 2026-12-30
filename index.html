@@ -2,61 +2,247 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>German Video Translator</title>
 <style>
-body{font-family:Arial;background:#101827;color:white;text-align:center;padding:20px}
-.container{max-width:800px;margin:auto}
-input,textarea,button{width:100%;padding:14px;margin:10px 0;border:0;border-radius:8px;box-sizing:border-box;font-size:16px}
-button{background:#e5ad35;color:#111;font-weight:bold;cursor:pointer}
-iframe{width:100%;height:350px;border:0;border-radius:12px}
-textarea{height:150px;direction:ltr;text-align:left}
-.result{background:#202e42;padding:15px;margin-top:15px;border-radius:10px;text-align:left;direction:ltr}
-.ar{color:#f5c65b;direction:rtl;text-align:right}
+*{box-sizing:border-box}
+body{
+ margin:0;background:#10131c;color:#f5f5f5;
+ font-family:Arial,sans-serif
+}
+header{
+ padding:18px 25px;background:#191e2b;
+ border-bottom:1px solid #303849;
+ display:flex;justify-content:space-between;align-items:center
+}
+header h2{margin:0;color:#e6b84c}
+header span{color:#9ba5b8;font-size:13px}
+.container{padding:20px;max-width:1500px;margin:auto}
+.urlbox{display:flex;gap:10px;margin-bottom:18px}
+input,textarea{
+ background:#1b2230;color:white;border:1px solid #394357;
+ border-radius:9px;padding:12px;font-size:15px;width:100%
+}
+button{
+ background:#e5b94d;color:#171717;border:0;
+ border-radius:9px;padding:12px 20px;
+ font-weight:bold;cursor:pointer
+}
+.main{
+ display:grid;grid-template-columns:1.5fr 1fr;gap:18px
+}
+.video-panel,.lesson-panel{
+ background:#191e2b;border:1px solid #303849;
+ border-radius:14px;padding:15px;min-width:0
+}
+iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px}
+h3{margin-top:5px;color:#e6b84c}
+.small{font-size:12px;color:#9ba5b8}
+textarea{min-height:130px;resize:vertical;direction:ltr}
+.actions{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+#lessons{max-height:650px;overflow:auto}
+.sentence{
+ direction:ltr;text-align:left;background:#222a39;
+ border:1px solid #354054;border-radius:12px;
+ padding:15px;margin:12px 0
+}
+.german-line{
+ font-size:20px;line-height:2.2;display:flex;
+ flex-wrap:wrap;gap:8px
+}
+.word{
+ display:inline-flex;flex-direction:column;
+ align-items:center;cursor:pointer;padding:2px 5px;
+ border-radius:5px;transition:background .15s
+}
+.word small{font-size:11px;color:#aeb7c7;direction:rtl}
+.word.active{background:#ffe36b;color:#151515}
+.word.active small{color:#333}
+.link{color:#ff6565}
+.question{color:#e7b84c}
+.verb{color:#55a9ed}
+.noun{color:#75c5ff}
+.adjective{color:#55d6a0}
+.general{color:#c2a0ff}
+.arabic{
+ direction:rtl;text-align:right;color:#f0d99b;
+ font-size:16px;margin-top:10px;line-height:1.8
+}
+.info{margin-top:15px;padding:12px;background:#222a39;
+ border-radius:9px;min-height:60px;color:#d9dfeb}
+@media(max-width:850px){
+ .main{grid-template-columns:1fr}
+ header{padding:14px}
+ .container{padding:12px}
+}
 </style>
 </head>
 <body>
+<header>
+ <h2>German Video Translator 🇩🇪</h2>
+ <span>Learn German word by word</span>
+</header>
+
 <div class="container">
-<h1>🇩🇪 German Video Translator</h1>
-<p>شاهد الفيديو الألماني وافهمه بالعربي</p>
+ <div class="urlbox">
+  <input id="youtubeUrl" placeholder="ضع رابط فيديو YouTube هنا">
+  <button onclick="loadVideo()">فتح الفيديو</button>
+ </div>
 
-<input id="url" placeholder="Paste YouTube Video Link">
-<button onclick="openVideo()">فتح الفيديو</button>
-<div id="video"></div>
+ <div class="main">
+  <section class="video-panel">
+   <h3>مشغل الفيديو</h3>
+   <div id="player"></div>
+   <p class="small">شغّل الفيديو، وشاهد الجمل والترجمة بجانبه.</p>
+   <h3>النص الألماني</h3>
+   <textarea id="germanText" placeholder="ضع النص الألماني هنا، كل جملة في سطر..."></textarea>
+   <div class="actions">
+    <button onclick="createLessons()">تحليل وترتيب النص</button>
+    <button onclick="clearText()">مسح النص</button>
+   </div>
+  </section>
 
-<h3>النص الألماني (انسخ الترجمة النصية للفيديو هنا)</h3>
-<textarea id="source" placeholder="Paste German transcript here..."></textarea>
-<button onclick="translateText()">ترجم واشرح</button>
-<div id="result"></div>
+  <section class="lesson-panel">
+   <h3>الجمل والترجمة كلمة بكلمة</h3>
+   <div class="small">اضغط على أي كلمة لعرض تفاصيلها.</div>
+   <div id="lessons"></div>
+   <div class="info" id="wordInfo">تفاصيل الكلمة ستظهر هنا.</div>
+  </section>
+ </div>
 </div>
 
+<script src="https://www.youtube.com/iframe_api"></script>
 <script>
-function openVideo(){
-let url=document.getElementById('url').value;
-let id=url.match(/(?:youtu.be\/|v=|embed\/)([^?&/]+)/);
-if(!id){alert("ضع رابط يوتيوب صحيح");return;}
-document.getElementById('video').innerHTML=
-`<iframe src="https://www.youtube.com/embed/${id[1]}" allowfullscreen></iframe>`;
+let player;
+let activeWord=null;
+let timer=null;
+
+function getVideoId(url){
+ try{
+  const u=new URL(url);
+  if(u.hostname.includes("youtu.be"))return u.pathname.slice(1);
+  if(u.searchParams.get("v"))return u.searchParams.get("v");
+  const m=u.pathname.match(/\/embed\/([^/]+)/);
+  return m?m[1]:null;
+ }catch(e){return null}
 }
-async function translateText(){
-let text=document.getElementById('source').value.trim();
-if(!text){alert("ضع النص الألماني أولاً");return;}
-let sentences=text.match(/[^.!?]+[.!?]?/g)||[text];
-let result=document.getElementById('result');
-result.innerHTML="جاري الترجمة...";
-result.innerHTML="";
-for(let s of sentences){
-if(!s.trim())continue;
-let box=document.createElement('div');
-box.className='result';
-box.innerHTML=`<b>${s}</b><p class="ar">جاري الترجمة...</p>`;
-result.appendChild(box);
-try{
-let response=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(s)+'&langpair=de|ar');
-let data=await response.json();
-box.querySelector('.ar').textContent=data.responseData.translatedText;
-}catch(e){box.querySelector('.ar').textContent="تعذرت الترجمة";}
+
+function loadVideo(){
+ const id=getVideoId(document.getElementById("youtubeUrl").value.trim());
+ if(!id){alert("تأكد من رابط يوتيوب");return}
+ if(player && player.loadVideoById){
+  player.loadVideoById(id);
+ }else{
+  createPlayer(id);
+ }
 }
+
+function createPlayer(id){
+ player=new YT.Player("player",{
+  videoId:id,
+  playerVars:{rel:0},
+  events:{
+   onReady:()=>startSync()
+  }
+ });
+}
+
+function onYouTubeIframeAPIReady(){}
+
+function clearText(){
+ document.getElementById("germanText").value="";
+ document.getElementById("lessons").innerHTML="";
+}
+
+const dictionary={
+ ich:"أنا",du:"أنت",er:"هو",sie:"هي / هم",
+ wir:"نحن",ihr:"أنتم",Sie:"حضرتك",
+ bin:"أكون",bist:"تكون",ist:"يكون",
+ haben:"يملك",hat:"يملك",und:"و",oder:"أو",
+ aber:"لكن",weil:"لأن",dass:"أن",wenn:"إذا",
+ schön:"جميل",nett:"لطيف",hässlich:"قبيح",
+ gut:"جيد",sehr:"جداً",nicht:"ليس",
+ was:"ماذا",wer:"من",wo:"أين",wann:"متى",
+ warum:"لماذا",wie:"كيف",mit:"مع",in:"في",
+ der:"أداة تعريف",die:"أداة تعريف",das:"أداة تعريف"
+};
+
+const links=["und","oder","aber","weil","dass","wenn","denn","obwohl"];
+const questions=["was","wer","wo","wann","warum","wie","woher","wohin"];
+const adjectives=["schön","nett","hässlich","gut","schlecht","groß","klein","schnell","langsam"];
+
+function classify(word){
+ const w=word.toLowerCase().replace(/[.,!?;:]/g,"");
+ if(links.includes(w))return "link";
+ if(questions.includes(w))return "question";
+ if(["sein","haben","bin","bist","ist","sind","war","hat","habe","geht","machen","gehen","kommen","lerne","lernt"].includes(w))return "verb";
+ if(adjectives.includes(w))return "adjective";
+ if(["der","die","das","ein","eine"].includes(w))return "noun";
+ return "general";
+}
+
+function translateWord(word){
+ const clean=word.toLowerCase().replace(/[.,!?;:]/g,"");
+ return dictionary[clean]||"ترجمة الكلمة";
+}
+
+function createLessons(){
+ const text=document.getElementById("germanText").value.trim();
+ if(!text){alert("اكتب النص الألماني أولاً");return}
+ const lines=text.split(/[.!?]+/).filter(x=>x.trim());
+ const box=document.getElementById("lessons");
+ box.innerHTML="";
+ lines.forEach((line,index)=>{
+  const words=line.trim().split(/\s+/);
+  const sentence=document.createElement("div");
+  sentence.className="sentence";
+  const german=document.createElement("div");
+  german.className="german-line";
+  words.forEach((word,i)=>{
+   const span=document.createElement("span");
+   span.className="word "+classify(word);
+   span.dataset.sentence=index;
+   span.dataset.word=i;
+   span.dataset.time=i;
+   span.innerHTML="<span>"+escapeHTML(word)+"</span><small>"+escapeHTML(translateWord(word))+"</small>";
+   span.onclick=()=>showWord(word);
+   german.appendChild(span);
+  });
+  const translation=document.createElement("div");
+  translation.className="arabic";
+  translation.textContent=words.map(translateWord).join(" ");
+  sentence.appendChild(german);
+  sentence.appendChild(translation);
+  box.appendChild(sentence);
+ });
+}
+
+function escapeHTML(s){
+ return s.replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function showWord(word){
+ const clean=word.replace(/[.,!?;:]/g,"");
+ document.getElementById("wordInfo").innerHTML=
+ "<b>"+escapeHTML(clean)+"</b><br>المعنى: "+
+ escapeHTML(translateWord(clean))+
+ "<br>نوع الكلمة: "+escapeHTML(classify(clean))+
+ "<br><small>يمكن إضافة شرح القواعد والتصريفات والقاموس الكامل لاحقاً.</small>";
+}
+
+function startSync(){
+ if(timer)clearInterval(timer);
+ timer=setInterval(()=>{
+  if(!player||!player.getCurrentTime||player.getPlayerState()!==1)return;
+  const seconds=player.getCurrentTime();
+  const words=document.querySelectorAll(".word");
+  if(!words.length)return;
+  const index=Math.floor(seconds/1.2);
+  words.forEach(w=>w.classList.remove("active"));
+  if(words[index])words[index].classList.add("active");
+ },150);
 }
 </script>
 </body>
